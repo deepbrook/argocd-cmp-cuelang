@@ -88,7 +88,8 @@ Think of it as `cd <package-path> && cue export ...` — the plugin walks into t
 | `package-path` | string | ✅       | working directory of `cue`      | –                           |
 | `package-name` | string |          | `.:<package-name>`              | base name of `package-path` |
 | `expressions`  | array  |          | `-e <expression>` (one each)    | `[]` – the whole package    |
-| `schemas`      | array  |          | `-d <schema>` (one each)        | `[]`                        |
+| `schemas`      | string |          | `-d <schema>`                   | `""` – none                 |
+| `tags`         | array  |          | `-t <key=value>` (one each)     | `[]`                        |
 | `files`        | array  |          | positional file arguments       | `[]`                        |
 
 A few things worth knowing:
@@ -97,7 +98,7 @@ A few things worth knowing:
 - Output is always `--out=yaml`.
 - Every expression ends up as its own YAML document, separated by `---` – exactly what ArgoCD wants.
 - `files` are relative to `package-path`; handy for feeding YAML/JSON data into your package.
-- `cue` only honours the **last** `-d` flag, so `schemas` effectively takes a single value.
+- `tags` inject values into fields marked with `@tag(...)` in your package.
 
 ### Example
 

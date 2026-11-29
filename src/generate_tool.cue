@@ -49,19 +49,21 @@ if package_name == "." || package_name == "/" || package_name == ".." {
 //
 // The resulting command looks like this:
 //
-//   cue export .:<package-name> [files...] [-d <schema>...] [-e <expression>...] --out=yaml
+//   cue export .:<package-name> [files...] [-d <schema>] [-e <expression>...] [-t <tag>...] --out=yaml
 //
 // - `package-path` (required): directory, relative to the Application's source path.
 // - `package-name`: defaults to the base name of `package-path`.
 // - `expressions`: each one is passed via `-e`; every expression becomes its own YAML document.
-// - `schemas`: each one is passed via `-d` (note: `cue` only honours the last `-d` flag).
+// - `schemas`: passed via `-d`, if non-empty.
+// - `tags`: each one is passed via `-t`.
 // - `files`: extra files (e.g. YAML/JSON data) passed as positional arguments.
 command: generate: {
 	cmd_list: list.Concat([
 		["cue", "export", package_arg],
 		given.files.array,
-		[for d in given.schemas.array {"-d=\(d)"}],
+		[if len(given.schemas.string) > 0 {"-d=\(given.schemas.string)"}],
 		[for e in given.expressions.array {"-e=\(e)"}],
+		[for t in given.tags.array {"-t=\(t)"}],
 		["--out=yaml"],
 	])
 

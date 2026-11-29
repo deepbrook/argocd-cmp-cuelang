@@ -25,10 +25,17 @@ Definitions: {
 		"array": [...string] | *[]
 	}
 
-	schemas: #ArrayParameterDefinition & {
-		title:   "Schemas"
-		name:    "schemas"
-		tooltip: "Schemas to apply to non-CUE files, passed via `-d/--schema` (default: none)."
+	schemas: #StringParameterDefinition & {
+		title:    "Schema"
+		name:     "schemas"
+		tooltip:  "Schema to apply to non-CUE files, passed via `-d/--schema` (default: none)."
+		"string": string | *""
+	}
+
+	tags: #ArrayParameterDefinition & {
+		title:   "Injections"
+		name:    "tags"
+		tooltip: "List of key=value items to inject via `-t/--inject` (default: none)."
 		"array": [...string] | *[]
 	}
 
