@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"list"
 	"strings"
+	"path"
 	"github.com/deepbrook/argocd-cmp-cuelang/params"
 )
 
@@ -18,11 +19,9 @@ env_vars: os.Getenv & {
 
 DEBUG: json.Unmarshal(env_vars.ARGOCD_ENV_DEBUG) & bool
 
-
 // Validate the parameters ArgoCD has given us via ARGOCD_APP_PARAMETERS, populating default values where necessary
 _given: json.Unmarshal(env_vars.ARGOCD_APP_PARAMETERS) & params.#UNMARSHALLED_ARGOCD_APP_PARAMS
 given: params.Definitions & {for p in _given {(p.name): p & params.Definitions["\(p.name)"]}}
-
 
 // Workflow to post 'dynamic' parameters - the output is used by ArgoCD to populate fields in the WebView of an Application.
 command: "dynamic-params": {
@@ -30,47 +29,54 @@ command: "dynamic-params": {
 	out: cli.Print & {text: json.Marshal(parameter_announcement)}
 }
 
-// Execute a `cue` sub-command with the given CLI options.
+// Resolve the package directory and name from the given parameters.
+package_path: given["package-path"].string & !=""
+
+// When `package-path` is ".", the base name of the Application's source path is used instead.
+_dir_name: path.Base(path.Join([env_vars.ARGOCD_APP_SOURCE_PATH, package_path], path.Unix), path.Unix)
+package_name: *given["package-name"].string | string
+if len(given["package-name"].string) == 0 {
+	package_name: _dir_name
+}
+
+// Only qualify the package when we have a usable name; otherwise let `cue` pick the sole package.
+package_arg: *".:\(package_name)" | string
+if package_name == "." || package_name == "/" || package_name == ".." {
+	package_arg: "."
+}
+
+// Run `cue export` inside the directory given by `package-path`.
 //
-// Supported sub-commands are `eval` and `cmd`; depending
-// on the value of `parameters.cue_commmand`, the following
-// parameters are honored:
+// The resulting command looks like this:
 //
-// - cue-command: `eval`
-//   Supported parameters: `output`, `expressions`
+//   cue export .:<package-name> [files...] [-d <schema>...] [-e <expression>...] --out=yaml
 //
-// - cue-command: `cmd`
-//   Supported parameters: `workflow`
-//
-// The parameters supported by the sub-command **not** specified in `cue-command` are **ignored**.
-//
-// The parameter `package` (if a non-empty string) and `tags`
-// are always honored.
+// - `package-path` (required): directory, relative to the Application's source path.
+// - `package-name`: defaults to the base name of `package-path`.
+// - `expressions`: each one is passed via `-e`; every expression becomes its own YAML document.
+// - `schemas`: each one is passed via `-d` (note: `cue` only honours the last `-d` flag).
+// - `files`: extra files (e.g. YAML/JSON data) passed as positional arguments.
 command: generate: {
-
-	options: [...string] | *[]
-
-	if given["cue-command"].string == "eval" {
-		options: [
-			if len(given.package.string) > 0 {given.package.string},
-			"--out=\(given.output.string)",
-			for e in given.expressions.array {"-e=\(e)"},
-		]
-	}
-	if given["cue-command"].string == "cmd" {
-		options: [given.workflow.string, if len(given.package.string) > 0 {given.package.string}]
-	}
-
 	cmd_list: list.Concat([
-		["cue", given["cue-command"].string],
-		options,
-		[for t in given.tags.array {"-t=\(t)"}], // Always add -t/--inject parameters
+		["cue", "export", package_arg],
+		given.files.array,
+		[for d in given.schemas.array {"-d=\(d)"}],
+		[for e in given.expressions.array {"-e=\(e)"}],
+		["--out=yaml"],
 	])
 
-	debug: cli.Print & {text: strings.Join(["DEBUG: \(DEBUG):", strings.Join(cmd_list, " ")], " ")}
+	// Only print the command when debugging - ArgoCD reads stdout as the manifest stream,
+	// so outside of debug mode this prints an (harmless) empty YAML comment.
+	debug: cli.Print & {
+		text: *"#" | string
+		if DEBUG {
+			text: "# DEBUG: (in \(package_path)) \(strings.Join(cmd_list, " "))"
+		}
+	}
 
 	proc: exec.Run & {
 		$after: [debug]
+		dir: package_path
 		cmd: cmd_list
 	}
 }

@@ -2,7 +2,7 @@
 
 Enables ArgoCD to render kubernetes manifests using `cue`.
 
-It supports `cue eval` and `cue cmd` and a sub-set of the available options for these sub-commands.
+Point it at a directory, and it runs `cue export` in there. That's it.
 
 
 ## Installation
@@ -67,173 +67,71 @@ Regardless of your choice, make sure to set `CUE_CACHE_DIR` to an existing direc
 
 ## Usage
 
-The plugin can be used as soon as a `.cue` file is detected in the source directory.
+The plugin kicks in as soon as a `.cue` file is detected in the source directory:
 
-```
+```yaml
 spec:
   source:
     plugin:
       name: cuelang-<VERSION>
-```
-
-This will invoke `cue eval -e manifests --out=text` in your source's `path` directory.
-
-This behaviour can be customized, of course. See the next sections for details on how.
-
-### Common parameters
-
-Whether a parameter is used is dependent on the value of the `cue-command` parameters. However, the following parameters are **always**
-applied and honored:
-
-- `package`: declares the CUE package you want to evaluate or run a workflow from. This can be a package in your repository, or a module from a registry. It defaults to the `source` directory, and `argocd-cmp-cuelang` always assumes there is only **one** package in this directory.
-
-- `tags`: Allows declaring an `array` of tags you want pass to the cue command. This defaults to an empty array.
-
-When declaring a relative path to a package using the `package` parameter, please note that `cue` is run
-in the application source's `path` (accessed via the environment variable `ARGOCD_APP_SOURCE_PATH` by the plugin).
-
-
-### Generating Manifests with `cue eval`
-
-By default, the cmp will invoke `cue eval` on the Application's `spec.source.path`, and expect an encoded
-string (YAML or JSON) at the expression `manifests`, since we're using the `text` output mode during evaluation.
-
-You can customize these values by setting the following parameters:
-
-```yaml
-spec:
-  source:
-    plugin:
       parameters:
-        - name: expressions
-          array: ["yourExpression"]  # You may declare multiple expressions; overrides 'manifests'
-        - name: output
-          string: "yaml"  # May be one of "yaml", "json" or "text", default "text".
+        - name: package-path
+          string: "manifests"
 ```
 
-<details><summary>Why not `--out=yaml|json`? Why use `-e/--expression`?</summary>
+Think of it as `cd <package-path> && cue export ...` — the plugin walks into the directory and exports the package it finds there as YAML.
 
-Since ArgoCD expects a stream of YAML/JSON objects as the output of the command, we can't
-simply evaluate the `cue` files with `--out=yaml/--out=json`.
+### Parameters
 
-As an example, assume the following `manifests.cue` file:
+| Parameter      | Type   | Required | Becomes                         | Default                     |
+|----------------|--------|----------|---------------------------------|-----------------------------|
+| `package-path` | string | ✅       | working directory of `cue`      | –                           |
+| `package-name` | string |          | `.:<package-name>`              | base name of `package-path` |
+| `expressions`  | array  |          | `-e <expression>` (one each)    | `[]` – the whole package    |
+| `schemas`      | array  |          | `-d <schema>` (one each)        | `[]`                        |
+| `files`        | array  |          | positional file arguments       | `[]`                        |
+
+A few things worth knowing:
+
+- `package-path` is relative to the Application's `spec.source.path`.
+- Output is always `--out=yaml`.
+- Every expression ends up as its own YAML document, separated by `---` – exactly what ArgoCD wants.
+- `files` are relative to `package-path`; handy for feeding YAML/JSON data into your package.
+- `cue` only honours the **last** `-d` flag, so `schemas` effectively takes a single value.
+
+### Example
+
+Given this layout:
+
+```
+my-app/            # spec.source.path
+└── web/
+    ├── web.cue    # package web
+    └── values.yaml
+```
+
+…and these parameters:
 
 ```yaml
-package manifests
-
-manifestA: {
-  kind: "Secret"
-  apiVersion: "v1"
-  metadata: name: "SecretA"
-  stringData: { my_secret_greeting: "hellou!"}
-}
-
-manifestB: {
-  kind: "Secret"
-  apiVersion: "v1"
-  metadata: name: "SecretB"
-  stringData: { my_secret_greeting: "Ahoi!"}
-}
+parameters:
+  - name: package-path
+    string: "web"
+  - name: expressions
+    array: ["deployment", "service"]
+  - name: files
+    array: ["values.yaml"]
 ```
 
-Evaluating this with `cue eval --out=yaml` would produce a single YAML document, as you can see here:
+…the plugin runs this inside `my-app/web/`:
 
 ```shell
-❯ cue eval .:manifests --out=yaml
-manifestA:
-  kind: Secret
-  apiVersion: v1
-  metadata:
-    name: SecretA
-  stringData:
-    my_secret_greeting: hellou!
-manifestB:
-  kind: Secret
-  apiVersion: v1
-  metadata:
-    name: SecretB
-  stringData:
-    my_secret_greeting: Ahoi!
+> cue export .:web values.yaml -e=deployment -e=service --out=yaml
 ```
 
-ArgoCD would raise an error in this case, as the produced YAML document isn't a valid K8s manifest, nor a stream thereof.
+### Debugging
 
-Thus, the CMP assumes two things about your package:
+Set `DEBUG=true` in the Application's `spec.source.plugin.env` (ArgoCD exposes it as `ARGOCD_ENV_DEBUG`) and the exact command is printed as a YAML comment at the top of the output.
 
-- Your package declares a `manifests` field
-- The field's value is a YAML or JSON-encoded string
-
-To achieve this, for the example above, the following changes would be needed:
-
-```yaml
-package manifests
-
-import "encoding/yaml"  // "encoding/json" is fine too
-
-manifestA: {
-  kind: "Secret"
-  apiVersion: "v1"
-  metadata: name: "SecretA"
-  stringData: { my_secret_greeting: "hellou!"}
-}
-
-manifestB: {
-  kind: "Secret"
-  apiVersion: "v1"
-  metadata: name: "SecretB"
-  stringData: { my_secret_greeting: "Ahoi!"}
-}
-
-manifests: yaml.MarshalStream([manifestA, manifestB])
-```
-
-`argocd-cmp-cuelang` then evaluates successfully to a stream of valid YAML documents:
-
-```shell
-> cue eval -e manifests --out=text
-kind: Secret
-apiVersion: v1
-metadata:
-  name: SecretA
-stringData:
-  my_secret_greeting: hellou!
 ---
-kind: Secret
-apiVersion: v1
-metadata:
-  name: SecretB
-stringData:
-  my_secret_greeting: Ahoi!
 
-```
-</details>
-
-
-
-### Generating Manifests with `cue cmd`
-
-If you'd rather use a cue workflow command, you may specify the parameter `cue-command: "cmd"` under `spec.source.plugin.parameters`:
-
-```yaml
-spec:
-  source:
-    plugin:
-      parameters:
-        - name: cue-command
-          string: "cmd"
-```
-
-The default CUE workflow invoked is `build`. This can be modified using the following parameter:
-
-```yaml
-spec:
-  source:
-    plugin:
-      parameters:
-        - name: workflow
-          string: "your-workflow-command-name"
-```
-
-
-
-[per the official docs]: https://argo-cd.readthedocs.io/en/stable/operator-manual/config-management-plugins/#installing-a-config-management-plugin
+More on CMPs: [ArgoCD config management plugins](https://argo-cd.readthedocs.io/en/stable/operator-manual/config-management-plugins/) · [`cue help export`](https://cuelang.org/docs/reference/command/cue-help-export/)

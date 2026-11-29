@@ -18,42 +18,35 @@ spec:
   parameters:
     static:
       - collectionType: string
-        title: CUE sub-command
-        name: cue-command
-        tooltip: 'CUE sub-command to invoke (default: `eval`)'
-        required: false
-        string: eval
+        title: Package Path
+        name: package-path
+        tooltip: Directory containing the CUE package to export, relative to the Application's source path. `cue export` is run inside this directory.
+        required: true
+        string: ""
       - collectionType: string
-        title: CUE Package
-        name: package
-        tooltip: CUE Package to pass to `cue` command.
+        title: Package Name
+        name: package-name
+        tooltip: 'Name of the CUE package to export (default: the base name of `package-path`).'
         required: false
         string: ""
       - collectionType: array
-        title: Injections
-        name: tags
-        tooltip: list of key=value items to inject using the `-t` flag.
-        array: []
-        required: false
-      - collectionType: string
-        title: Format
-        name: output
-        tooltip: Output format to use when running `cue eval`. Restricted to JSON/YAML/text. When using 'text', please make sure that the result has been encoded to JSON or YAML, as ArgoCD does not accept other formats.
-        required: false
-        string: text
-      - collectionType: array
         title: Expressions
         name: expressions
-        tooltip: 'Expressions to pass to `cue eval` via `-e/--expression` flag (default: none).'
-        array:
-          - manifests
+        tooltip: 'Expressions to export, passed via `-e/--expression`. Each expression becomes a separate YAML document (default: none, i.e. the whole package).'
+        array: []
         required: false
-      - collectionType: string
-        title: CUE Workflow Command
-        name: workflow
-        tooltip: 'Name of the workflow command defined in the `*_tool.cue` file called (default: `build`). Ignored if `cue-command` is `eval`.'
+      - collectionType: array
+        title: Schemas
+        name: schemas
+        tooltip: 'Schemas to apply to non-CUE files, passed via `-d/--schema` (default: none).'
+        array: []
         required: false
-        string: build
+      - collectionType: array
+        title: Files
+        name: files
+        tooltip: 'Additional files (relative to `package-path`) to pass to `cue export`, e.g. YAML/JSON data files (default: none).'
+        array: []
+        required: false
     dynamic:
       command:
         - cue
