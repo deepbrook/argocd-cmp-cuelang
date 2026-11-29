@@ -25,9 +25,9 @@ Definitions: {
 		"array": [...string] | *[]
 	}
 
-	schemas: #StringParameterDefinition & {
+	schema: #StringParameterDefinition & {
 		title:    "Schema"
-		name:     "schemas"
+		name:     "schema"
 		tooltip:  "Schema to apply to non-CUE files, passed via `-d/--schema` (default: none)."
 		"string": string | *""
 	}

@@ -88,7 +88,7 @@ Think of it as `cd <package-path> && cue export ...` — the plugin walks into t
 | `package-path` | string | ✅       | working directory of `cue`      | –                           |
 | `package-name` | string |          | `.:<package-name>`              | base name of `package-path` |
 | `expressions`  | array  |          | `-e <expression>` (one each)    | `[]` – the whole package    |
-| `schemas`      | string |          | `-d <schema>`                   | `""` – none                 |
+| `schema`       | string |          | `-d <schema>`                   | `""` – none                 |
 | `tags`         | array  |          | `-t <key=value>` (one each)     | `[]`                        |
 | `files`        | array  |          | positional file arguments       | `[]`                        |
 

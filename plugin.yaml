@@ -37,7 +37,7 @@ spec:
         required: false
       - collectionType: string
         title: Schema
-        name: schemas
+        name: schema
         tooltip: 'Schema to apply to non-CUE files, passed via `-d/--schema` (default: none).'
         required: false
         string: ""

@@ -54,14 +54,14 @@ if package_name == "." || package_name == "/" || package_name == ".." {
 // - `package-path` (required): directory, relative to the Application's source path.
 // - `package-name`: defaults to the base name of `package-path`.
 // - `expressions`: each one is passed via `-e`; every expression becomes its own YAML document.
-// - `schemas`: passed via `-d`, if non-empty.
+// - `schema`: passed via `-d`, if non-empty.
 // - `tags`: each one is passed via `-t`.
 // - `files`: extra files (e.g. YAML/JSON data) passed as positional arguments.
 command: generate: {
 	cmd_list: list.Concat([
 		["cue", "export", package_arg],
 		given.files.array,
-		[if len(given.schemas.string) > 0 {"-d=\(given.schemas.string)"}],
+		[if len(given.schema.string) > 0 {"-d=\(given.schema.string)"}],
 		[for e in given.expressions.array {"-e=\(e)"}],
 		[for t in given.tags.array {"-t=\(t)"}],
 		["--out=yaml"],
