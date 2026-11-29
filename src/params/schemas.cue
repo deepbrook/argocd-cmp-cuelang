@@ -2,8 +2,8 @@ package params
 
 // Parameter Definition Schemas
 #ParameterDefinition: {
-	title!:    string
-	name!:     string
+	title!:   string
+	name!:    string
 	tooltip:  string | *""
 	required: bool | *false
 	...
@@ -16,5 +16,5 @@ package params
 
 #ArrayParameterDefinition: #ParameterDefinition & {
 	collectionType: "array"
-	"array": [...string]
+	"array":        [...string]
 }

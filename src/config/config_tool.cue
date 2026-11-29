@@ -13,9 +13,9 @@ command: parameters: {
 	out: cli.Print & {text: yaml.Marshal(params.#Definitions)}
 }
 
-custom_image: *"" | string @tag(image)
-use_cm: *"false" | string @tag(cm)
-create_cm: yaml.Unmarshal(use_cm) & bool
+custom_image: *"" | string      @tag(image)
+use_cm:       *"false" | string @tag(cm)
+create_cm:    yaml.Unmarshal(use_cm) & bool
 
 // Print a patch for argocd-repo-server.
 // Available Tags:
@@ -23,7 +23,7 @@ create_cm: yaml.Unmarshal(use_cm) & bool
 // - "cm" (bool): Whether to mount a configMap; defaults to 'false', as the default image comes with a plugin.yaml baked in. When set to true, a ConfigMap manifest is appended to the output.
 command: "patch": {
 
-	patched_template_spec: volumes: [
+	patched_template_spec: volumes: [...V1.#Volume] & [
 		{emptyDir: {}, name: "cmp-tmp"},
 		if create_cm {configMap: {name: "argocd-cmp-cuelang", "defaultMode": 420}, name: "argocd-cmp-cuelang"},
 	]
@@ -40,15 +40,7 @@ command: "patch": {
 		}
 	}]
 
-	if create_cm {
-		patched_template_spec: volumes: [{
-			name: "argocd-cmp-cuelang"
-			configMap: {
-				name: "argocd-cmp-cuelang"
-				"defaultMode": 420
-			}}] & [...V1.#Volume]
-	}
-	patch: { spec: template: spec: patched_template_spec }
+	patch: {spec: template: spec: patched_template_spec}
 
 	result: string
 	if !create_cm {

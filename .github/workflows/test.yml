@@ -1,0 +1,54 @@
+name: Test
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Use the CUE version the module declares (language.version), e.g. "v0.18.0".
+      - name: Install CUE
+        run: |
+          version=$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"(v[^"]+)".*/\1/p' src/cue.mod/module.cue | head -n1)
+          test -n "$version" || { echo "Could not read language.version from src/cue.mod/module.cue" >&2; exit 1; }
+          curl -fsSL "https://github.com/cue-lang/cue/releases/download/${version}/cue_${version}_linux_amd64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin cue
+          cue version
+
+      - name: Lint test runner
+        run: shellcheck tests/run.sh
+
+      - name: Check formatting
+        run: |
+          (cd src && cue fmt --check ./...)
+          cue fmt --check tests/fixtures/*/*.cue
+
+      - name: Vet module
+        working-directory: src
+        run: cue vet -c=false ./...
+
+      - name: Check plugin.yaml is up to date
+        working-directory: src
+        run: |
+          cue eval ./config/configMap.cue -e cm_data --out yaml | diff -u ../plugin.yaml - \
+            || { echo "::error::plugin.yaml is out of date - regenerate it from src/config/configMap.cue"; exit 1; }
+
+      - name: Render repo-server patches
+        working-directory: src
+        run: |
+          cue cmd patch ./config > /dev/null
+          cue cmd -t cm=true patch ./config > /dev/null
+
+      - name: Run end-to-end tests
+        run: tests/run.sh

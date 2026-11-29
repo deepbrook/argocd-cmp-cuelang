@@ -5,14 +5,14 @@ import (
 )
 
 sidecar: {
-	name: "cuelang"
+	name:    "cuelang"
 	command: ["/var/run/argocd/argocd-cmp-server"]
-	image: string | *"ghcr.io/deepbrook/argocd-cmp-cuelang:\(plugin.version)"
+	image:   string | *"ghcr.io/deepbrook/argocd-cmp-cuelang:\(plugin.version)"
 	securityContext: {
 		runAsNonRoot: true
 		runAsUser:    999
 	}
-	env: [{ name: "CUE_CACHE_DIR", value: "/opt/cue"}]
+	env: [{name: "CUE_CACHE_DIR", value: "/opt/cue"}]
 	volumeMounts: [
 		{
 			mountPath: "/var/run/argocd"
@@ -24,6 +24,6 @@ sidecar: {
 			mountPath: "/tmp"
 			name:      "cmp-tmp"
 		},
-		...
+		...,
 	]
 }

@@ -1,50 +1,49 @@
 package params
 
-
 Definitions: {
-	"cue-command":  #StringParameterDefinition & {
-		title:    "CUE sub-command"
-		name:     "cue-command"
-		tooltip:  "CUE sub-command to invoke (default: `\(default)`)"
-		default="string": "cmd" | *"eval"
+	"package-path": #StringParameterDefinition & {
+		title:    "Package Path"
+		name:     "package-path"
+		tooltip:  "Directory containing the CUE package to export, relative to the Application's source path. `cue export` is run inside this directory."
+		required: true
+		// Validated as non-empty by the `generate` workflow, so that
+		// `dynamic-params` still works when the parameter isn't set yet.
+		"string": string | *""
 	}
 
-	package: #StringParameterDefinition & {
-		title:   "CUE Package"
-		name:    "package"
-		tooltip: "CUE Package to pass to `cue` command."
+	"package-name": #StringParameterDefinition & {
+		title:    "Package Name"
+		name:     "package-name"
+		tooltip:  "Name of the CUE package to export (default: the base name of `package-path`)."
+		"string": string | *""
+	}
+
+	expressions: #ArrayParameterDefinition & {
+		title:   "Expressions"
+		name:    "expressions"
+		tooltip: "Expressions to export, passed via `-e/--expression`. Each expression becomes a separate YAML document (default: none, i.e. the whole package)."
+		"array": [...string] | *[]
+	}
+
+	schema: #StringParameterDefinition & {
+		title:    "Schema"
+		name:     "schema"
+		tooltip:  "Schema to apply to non-CUE files, passed via `-d/--schema` (default: none)."
 		"string": string | *""
 	}
 
 	tags: #ArrayParameterDefinition & {
-			title:   "Injections"
-			name:    "tags"
-			tooltip: "list of key=value items to inject using the `-t` flag."
-			"array": [...string] | *[]
+		title:   "Injections"
+		name:    "tags"
+		tooltip: "List of key=value items to inject via `-t/--inject` (default: none)."
+		"array": [...string] | *[]
 	}
 
-	// `cue eval` only
-	output: #StringParameterDefinition & {
-			title:    "Format"
-			name:     "output"
-			tooltip:  "Output format to use when running `cue eval`. Restricted to JSON/YAML/text. When using 'text', please make sure that the result has been encoded to JSON or YAML, as ArgoCD does not accept other formats."
-			"string": "json" | "yaml" | *"text"
-	}
-
-	expressions: #ArrayParameterDefinition & {
-			title:   "Expressions"
-			name:    "expressions"
-			tooltip: "Expressions to pass to `cue eval` via `-e/--expression` flag (default: none)."
-			"array": [...string] | *["manifests"]
-	}
-
-	// `cue cmd` only
-	workflow: #StringParameterDefinition & {
-			title:    "CUE Workflow Command"
-			name:     "workflow"
-			tooltip:  "Name of the workflow command defined in the `*_tool.cue` file called (default: `\(default)`). Ignored if `cue-command` is `eval`."
-			required: false
-			default="string": string | *"build"
+	files: #ArrayParameterDefinition & {
+		title:   "Files"
+		name:    "files"
+		tooltip: "Additional files (relative to `package-path`) to pass to `cue export`, e.g. YAML/JSON data files (default: none)."
+		"array": [...string] | *[]
 	}
 }
 

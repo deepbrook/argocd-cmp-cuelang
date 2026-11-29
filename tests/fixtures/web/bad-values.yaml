@@ -1,0 +1,2 @@
+replicas: 0
+image: nginx:1.27

@@ -69,6 +69,15 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
+      # Read the CUE version from the module's language.version (e.g. "v0.18.0" -> "0.18.0"),
+      # so the image's base tag stays in sync with the module.
+      - name: Determine CUE version
+        id: cue
+        run: |
+          version=$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"v([^"]+)".*/\1/p' src/cue.mod/module.cue | head -n1)
+          test -n "$version" || { echo "Could not read language.version from src/cue.mod/module.cue" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       # Build and push Docker image with Buildx (don't push on PR)
       # https://github.com/docker/build-push-action
       - name: Build and push Docker image
@@ -78,6 +87,8 @@ jobs:
           file: ./Containerfile
           context: .
           push: ${{ github.event_name != 'pull_request' }}
+          build-args: |
+            CUE_VERSION=${{ steps.cue.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
