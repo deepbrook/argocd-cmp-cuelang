@@ -95,6 +95,7 @@ Think of it as `cd <package-path> && cue export ...` — the plugin walks into t
 A few things worth knowing:
 
 - `package-path` is relative to the Application's `spec.source.path`.
+- With `package-path: "."`, `cue` picks the directory's only package (unless you set `package-name`).
 - Output is always `--out=yaml`.
 - Every expression ends up as its own YAML document, separated by `---` – exactly what ArgoCD wants.
 - `files` are relative to `package-path`; handy for feeding YAML/JSON data into your package.

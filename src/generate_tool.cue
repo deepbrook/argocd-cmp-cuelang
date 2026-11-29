@@ -29,22 +29,6 @@ command: "dynamic-params": {
 	out:                    cli.Print & {text: json.Marshal(parameter_announcement)}
 }
 
-// Resolve the package directory and name from the given parameters.
-package_path: given["package-path"].string
-
-// When `package-path` is ".", the base name of the Application's source path is used instead.
-_dir_name:    path.Base(path.Join([env_vars.ARGOCD_APP_SOURCE_PATH, package_path], path.Unix), path.Unix)
-package_name: *given["package-name"].string | string
-if len(given["package-name"].string) == 0 {
-	package_name: _dir_name
-}
-
-// Only qualify the package when we have a usable name; otherwise let `cue` pick the sole package.
-package_arg: *".:\(package_name)" | string
-if package_name == "." || package_name == "/" || package_name == ".." {
-	package_arg: "."
-}
-
 // Run `cue export` inside the directory given by `package-path`.
 //
 // The resulting command looks like this:
@@ -58,6 +42,27 @@ if package_name == "." || package_name == "/" || package_name == ".." {
 // - `tags`: each one is passed via `-t`.
 // - `files`: extra files (e.g. YAML/JSON data) passed as positional arguments.
 command: generate: {
+	// Resolve the package directory and name from the given parameters.
+	// These live inside the command on purpose: at the top level they would be evaluated
+	// whenever this package is imported (e.g. by `cue cmd patch ./config`), where the
+	// env vars are never read.
+	package_path: given["package-path"].string
+
+	// Only depends on parameters, never on env vars: the runner plans the command before
+	// any env var has been read, and an unresolved one makes this fail.
+	_dir_name:    path.Base(package_path, path.Unix)
+	package_name: *given["package-name"].string | string
+	if len(given["package-name"].string) == 0 {
+		package_name: _dir_name
+	}
+
+	// Only qualify the package when we have a usable name (e.g. not for `package-path: "."`);
+	// otherwise let `cue` pick the directory's only package.
+	package_arg: *".:\(package_name)" | string
+	if package_name == "." || package_name == "/" || package_name == ".." {
+		package_arg: "."
+	}
+
 	cmd_list: list.Concat([
 		["cue", "export", package_arg],
 		given.files.array,

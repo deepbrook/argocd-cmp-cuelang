@@ -55,6 +55,33 @@ sed -i 's/kind: "git"/kind: "self"/' "$WORK/module/cue.mod/module.cue"
 # --- Run cases ---------------------------------------------------------------
 pass=0
 fail=0
+
+# Importing the plugin package (as `config/` does for `cue cmd patch`) must not evaluate
+# anything that depends on ArgoCD's env vars.
+mkdir -p "$WORK/importer/cue.mod"
+cat >"$WORK/importer/cue.mod/module.cue" <<EOF
+module: "example.com/importer"
+language: version: "$(cue version | sed -nE 's/^cue version (v[^ ]+).*/\1/p')"
+deps: "$MODULE": v: "$VERSION"
+EOF
+cat >"$WORK/importer/importer_tool.cue" <<EOF
+package importer
+
+import (
+	"tool/cli"
+	"$MODULE:plugin"
+)
+
+command: version: cli.Print & {text: plugin.version}
+EOF
+if [[ -z "$FILTER" || "import" == *"$FILTER"* ]]; then
+	if (cd "$WORK/importer" && cue cmd version . >/dev/null 2>"$WORK/stderr"); then
+		pass=$((pass + 1)); echo "PASS  (import plugin package)"
+	else
+		fail=$((fail + 1)); echo "FAIL  (import plugin package)"
+		sed 's/^/      stderr: /' "$WORK/stderr"
+	fi
+fi
 for case_dir in "$ROOT"/tests/cases/*/; do
 	name="$(basename "$case_dir")"
 	[[ -n "$FILTER" && "$name" != *"$FILTER"* ]] && continue
