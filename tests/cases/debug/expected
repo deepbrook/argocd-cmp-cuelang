@@ -1,0 +1,8 @@
+# DEBUG: (in web) cue export .:web -e=service --out=yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-dev
+spec:
+  ports:
+    - port: 80

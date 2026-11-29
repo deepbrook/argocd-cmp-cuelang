@@ -13,9 +13,9 @@ command: parameters: {
 	out: cli.Print & {text: yaml.Marshal(params.#Definitions)}
 }
 
-custom_image: *"" | string @tag(image)
-use_cm: *"false" | string @tag(cm)
-create_cm: yaml.Unmarshal(use_cm) & bool
+custom_image: *"" | string      @tag(image)
+use_cm:       *"false" | string @tag(cm)
+create_cm:    yaml.Unmarshal(use_cm) & bool
 
 // Print a patch for argocd-repo-server.
 // Available Tags:
@@ -44,11 +44,12 @@ command: "patch": {
 		patched_template_spec: volumes: [{
 			name: "argocd-cmp-cuelang"
 			configMap: {
-				name: "argocd-cmp-cuelang"
+				name:          "argocd-cmp-cuelang"
 				"defaultMode": 420
-			}}] & [...V1.#Volume]
+			}
+		}] & [...V1.#Volume]
 	}
-	patch: { spec: template: spec: patched_template_spec }
+	patch: {spec: template: spec: patched_template_spec}
 
 	result: string
 	if !create_cm {

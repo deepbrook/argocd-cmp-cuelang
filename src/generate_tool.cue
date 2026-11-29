@@ -30,7 +30,7 @@ command: "dynamic-params": {
 }
 
 // Resolve the package directory and name from the given parameters.
-package_path: given["package-path"].string & !=""
+package_path: given["package-path"].string
 
 // When `package-path` is ".", the base name of the Application's source path is used instead.
 _dir_name:    path.Base(path.Join([env_vars.ARGOCD_APP_SOURCE_PATH, package_path], path.Unix), path.Unix)
@@ -77,6 +77,12 @@ command: generate: {
 	}
 
 	proc: exec.Run & {
+		// Fail with a readable message instead of a "non-concrete value" error.
+		// The runner evaluates this before the env vars are read, when every parameter still
+		// has its default; ARGOCD_APP_SOURCE_PATH has no default, so the check waits for it.
+		if env_vars.ARGOCD_APP_SOURCE_PATH != _|_ && package_path == "" {
+			dir: error("The 'package-path' parameter is required")
+		}
 		$after: [debug]
 		dir:    package_path
 		cmd:    cmd_list

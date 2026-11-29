@@ -16,7 +16,7 @@ cm_data: {
 
 		generate: {
 			command: ["cue"]
-			args: ["cmd", "generate", "github.com/deepbrook/argocd-cmp-cuelang@\(plugin.version):plugin"]
+			args:    ["cmd", "generate", "github.com/deepbrook/argocd-cmp-cuelang@\(plugin.version):plugin"]
 		}
 
 		discover: {
@@ -29,7 +29,8 @@ cm_data: {
 		parameters: {
 			static: [for p, schema in params.Definitions {schema}]
 			dynamic: {
-				command: ["cue", "cmd", "dynamic-params", "github.com/deepbrook/argocd-cmp-cuelang@\(plugin.version):plugin"]}
+				command: ["cue", "cmd", "dynamic-params", "github.com/deepbrook/argocd-cmp-cuelang@\(plugin.version):plugin"]
+			}
 		}
 
 		preserveFileMode: false
