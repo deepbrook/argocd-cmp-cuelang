@@ -29,6 +29,8 @@ FILTER="${1:-}"
 WORK="$(mktemp -d)"
 cleanup() {
 	[[ -n "${REGISTRY_PID:-}" ]] && kill "$REGISTRY_PID" 2>/dev/null || true
+	# cue extracts modules read-only, so make them writable before deleting.
+	chmod -R u+w "$WORK" 2>/dev/null || true
 	rm -rf "$WORK"
 }
 trap cleanup EXIT
