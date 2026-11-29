@@ -21,19 +21,19 @@ DEBUG: json.Unmarshal(env_vars.ARGOCD_ENV_DEBUG) & bool
 
 // Validate the parameters ArgoCD has given us via ARGOCD_APP_PARAMETERS, populating default values where necessary
 _given: json.Unmarshal(env_vars.ARGOCD_APP_PARAMETERS) & params.#UNMARSHALLED_ARGOCD_APP_PARAMS
-given: params.Definitions & {for p in _given {(p.name): p & params.Definitions["\(p.name)"]}}
+given:  params.Definitions & {for p in _given {(p.name): p & params.Definitions["\(p.name)"]}}
 
 // Workflow to post 'dynamic' parameters - the output is used by ArgoCD to populate fields in the WebView of an Application.
 command: "dynamic-params": {
 	parameter_announcement: [for _, p in given {p}]
-	out: cli.Print & {text: json.Marshal(parameter_announcement)}
+	out:                    cli.Print & {text: json.Marshal(parameter_announcement)}
 }
 
 // Resolve the package directory and name from the given parameters.
 package_path: given["package-path"].string & !=""
 
 // When `package-path` is ".", the base name of the Application's source path is used instead.
-_dir_name: path.Base(path.Join([env_vars.ARGOCD_APP_SOURCE_PATH, package_path], path.Unix), path.Unix)
+_dir_name:    path.Base(path.Join([env_vars.ARGOCD_APP_SOURCE_PATH, package_path], path.Unix), path.Unix)
 package_name: *given["package-name"].string | string
 if len(given["package-name"].string) == 0 {
 	package_name: _dir_name
@@ -76,7 +76,7 @@ command: generate: {
 
 	proc: exec.Run & {
 		$after: [debug]
-		dir: package_path
-		cmd: cmd_list
+		dir:    package_path
+		cmd:    cmd_list
 	}
 }
