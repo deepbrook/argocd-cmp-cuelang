@@ -24,7 +24,7 @@ Create `cases/<name>/` with:
 | `params.json`    | ✅       | becomes `ARGOCD_APP_PARAMETERS`                                    |
 | `expected`       | ✅ *     | expected stdout (generate it with `UPDATE=1`)                      |
 | `expected-error` | ✅ *     | a string stderr must contain; the command must fail                |
-| `source`         |          | sub-directory of `fixtures/` to run in (default: `fixtures/` root) |
+| `source`         |          | sub-directory of `fixtures/` to run in (default: `fixtures/` root); `../../examples/<name>` tests an example |
 | `env`            |          | extra `KEY=VALUE` lines, e.g. `ARGOCD_ENV_DEBUG=true`              |
 | `command`        |          | workflow to run (default: `generate`)                              |
 

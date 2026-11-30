@@ -1,0 +1,111 @@
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: web
+---
+# Kargo needs push access to the GitOps repo.
+apiVersion: v1
+kind: Secret
+type: Opaque
+metadata:
+  name: gitops-repo
+  namespace: web
+  labels:
+    kargo.akuity.io/cred-type: git
+stringData:
+  repoURL: https://github.com/example/gitops.git
+  username: <username>
+  password: <token>
+---
+# New nginx tags become Freight.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: web
+  namespace: web
+spec:
+  subscriptions:
+    - image:
+        repoURL: public.ecr.aws/nginx/nginx
+        constraint: ^1.29.0
+        discoveryLimit: 5
+---
+# The whole promotion: bump one value in YAML, commit, sync.
+# No rendering happens here - the CUE plugin does that inside Argo CD.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata:
+  name: bump-cue-values
+  namespace: web
+spec:
+  vars:
+    - name: gitopsRepo
+      value: https://github.com/example/gitops.git
+    - name: imageRepo
+      value: public.ecr.aws/nginx/nginx
+  steps:
+    - uses: git-clone
+      config:
+        repoURL: ${{ vars.gitopsRepo }}
+        checkout:
+          - branch: main
+            path: ./src
+    - uses: yaml-update
+      as: update
+      config:
+        path: ./src/examples/kargo/app/stages/${{ ctx.stage }}.yaml
+        updates:
+          - key: stage.image.tag
+            value: ${{ imageFrom(vars.imageRepo).Tag }}
+    - uses: git-commit
+      as: commit
+      config:
+        path: ./src
+        message: ${{ task.outputs.update.commitMessage }}
+    - uses: git-push
+      config:
+        path: ./src
+    - uses: argocd-update
+      config:
+        apps:
+          - name: web-${{ ctx.stage }}
+            sources:
+              - repoURL: ${{ vars.gitopsRepo }}
+                desiredRevision: ${{ task.outputs.commit.commit }}
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: dev
+  namespace: web
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: web
+      sources:
+        direct: true
+  promotionTemplate:
+    spec:
+      steps:
+        - task:
+            name: bump-cue-values
+---
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: prod
+  namespace: web
+spec:
+  requestedFreight:
+    - origin:
+        kind: Warehouse
+        name: web
+      sources:
+        stages:
+          - dev
+  promotionTemplate:
+    spec:
+      steps:
+        - task:
+            name: bump-cue-values

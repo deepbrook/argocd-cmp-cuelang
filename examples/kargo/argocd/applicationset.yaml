@@ -1,0 +1,41 @@
+# One Application per stage. Each renders the same CUE package,
+# fed with its own stages/<stage>.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: web
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - list:
+        elements:
+          - stage: dev
+          - stage: prod
+  template:
+    metadata:
+      name: web-{{.stage}}
+      annotations:
+        # Lets the Kargo Stage of the same name sync this Application.
+        kargo.akuity.io/authorized-stage: web:{{.stage}}
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/example/gitops.git
+        targetRevision: main
+        path: examples/kargo
+        plugin:
+          name: cuelang-<VERSION>  # the plugin version you installed, e.g. cuelang-v0.0.17
+          parameters:
+            - name: package-path
+              string: app
+            - name: files
+              array: ["stages/{{.stage}}.yaml"]
+            - name: expressions
+              array: ["deployment", "service"]
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: web-{{.stage}}
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=true
