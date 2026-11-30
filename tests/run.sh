@@ -22,7 +22,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="${SRC:-$ROOT/src}" # override to test a different copy of the module
 MODULE="github.com/deepbrook/argocd-cmp-cuelang"
-VERSION="v0.0.0-test"
+# Publish under the module's major version (e.g. `module: "...@v1"` -> v1.0.0-test).
+MAJOR="$(sed -nE 's/^module:[[:space:]]*"[^"@]+(@(v[0-9]+))?".*/\2/p' "$SRC/cue.mod/module.cue")"
+VERSION="${MAJOR:-v0}.0.0-test"
 PORT="${CUE_TEST_REGISTRY_PORT:-5123}"
 FILTER="${1:-}"
 

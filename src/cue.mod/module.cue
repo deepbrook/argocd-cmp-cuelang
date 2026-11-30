@@ -1,4 +1,4 @@
-module: "github.com/deepbrook/argocd-cmp-cuelang"
+module: "github.com/deepbrook/argocd-cmp-cuelang@v1"
 language: {
 	version: "v0.18.0"
 }
