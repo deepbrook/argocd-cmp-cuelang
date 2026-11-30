@@ -1,0 +1,7 @@
+# Kargo updates stage.image.tag on every promotion to "prod".
+stage:
+  name: prod
+  image:
+    repository: public.ecr.aws/nginx/nginx
+    tag: 1.29.0
+  replicas: 3

@@ -32,7 +32,7 @@ jobs:
       - name: Check formatting
         run: |
           (cd src && cue fmt --check ./...)
-          cue fmt --check tests/fixtures/*/*.cue
+          cue fmt --check tests/fixtures/*/*.cue examples/*/*/*.cue
 
       - name: Vet module
         working-directory: src

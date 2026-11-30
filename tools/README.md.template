@@ -134,6 +134,109 @@ parameters:
 
 Set `DEBUG=true` in the Application's `spec.source.plugin.env` (ArgoCD exposes it as `ARGOCD_ENV_DEBUG`) and the exact command is printed as a YAML comment at the top of the output.
 
+## Promoting with Kargo
+
+[Kargo](https://kargo.io) has no built-in CUE step, and it doesn't need one.
+
+Think of a restaurant: Kargo swaps the ingredients, and Argo CD (with this plugin) does the cooking.
+
+- **Kargo** edits a plain YAML file per stage (say, an image tag) and commits it.
+- **Argo CD** renders your CUE package with that file fed in through `files`.
+- **CUE** validates whatever Kargo wrote against your schema, so a bad value fails the render instead of hitting the cluster.
+
+Everything below runs on open-source Kargo.
+
+### The layout
+
+```
+examples/kargo/            # spec.source.path
+└── app/                   # package-path
+    ├── app.cue            # package app – schema + manifests
+    └── stages/
+        ├── dev.yaml       # Kargo writes here…
+        └── prod.yaml      # …and here
+```
+
+Each stage file is just data:
+
+```yaml
+stage:
+  name: dev
+  image:
+    repository: public.ecr.aws/nginx/nginx
+    tag: 1.29.0          # ← Kargo bumps this
+  replicas: 1
+```
+
+### Argo CD side
+
+One Application per stage. They all point at the same package and differ only in the file passed in:
+
+```yaml
+plugin:
+  name: cuelang-<VERSION>
+  parameters:
+    - name: package-path
+      string: app
+    - name: files
+      array: ["stages/dev.yaml"]
+    - name: expressions
+      array: ["deployment", "service"]
+```
+
+### Kargo side
+
+The promotion is short: clone, bump, commit, push, sync.
+
+```yaml
+steps:
+  - uses: git-clone
+    config:
+      repoURL: ${{ vars.gitopsRepo }}
+      checkout:
+        - branch: main
+          path: ./src
+  - uses: yaml-update
+    as: update
+    config:
+      path: ./src/examples/kargo/app/stages/${{ ctx.stage }}.yaml
+      updates:
+        - key: stage.image.tag
+          value: ${{ imageFrom(vars.imageRepo).Tag }}
+  - uses: git-commit
+    as: commit
+    config:
+      path: ./src
+      message: ${{ task.outputs.update.commitMessage }}
+  - uses: git-push
+    config:
+      path: ./src
+  - uses: argocd-update
+    config:
+      apps:
+        - name: web-${{ ctx.stage }}
+          sources:
+            - repoURL: ${{ vars.gitopsRepo }}
+              desiredRevision: ${{ task.outputs.commit.commit }}
+```
+
+The full example lives in [`examples/kargo/`](./examples/kargo):
+
+- [`app/`](./examples/kargo/app) – the CUE package and stage files
+- [`argocd/applicationset.yaml`](./examples/kargo/argocd/applicationset.yaml) – one Application per stage
+- [`kargo/kargo.yaml`](./examples/kargo/kargo/kargo.yaml) – Project, Warehouse, PromotionTask and Stages
+
+Swap `https://github.com/example/gitops.git` for your repo, and `examples/kargo` for wherever your package lives.
+
+### Good to know
+
+- The rendered manifests aren't committed anywhere, so you review the *inputs* in git and the rendered *output* in Argo CD's diff view.
+- Want rendered YAML in git? Add a CI job that runs `cue export` into a per-stage branch and point Argo CD there.
+- Kargo only touches the key you tell it to. Anything else in the stage file (like `replicas`) is still yours to edit.
+- Every Application needs the `kargo.akuity.io/authorized-stage` annotation, or Kargo isn't allowed to sync it.
+
 ---
 
 More on CMPs: [ArgoCD config management plugins](https://argo-cd.readthedocs.io/en/stable/operator-manual/config-management-plugins/) · [`cue help export`](https://cuelang.org/docs/reference/command/cue-help-export/)
+
+More on Kargo: [promotion steps](https://docs.kargo.io/user-guide/reference-docs/promotion-steps) · [promotion tasks](https://docs.kargo.io/user-guide/reference-docs/promotion-tasks) · [Argo CD integration](https://docs.kargo.io/user-guide/how-to-guides/argo-cd-integration)
